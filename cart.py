@@ -3,6 +3,8 @@
 All functions are pure and use only the standard library.
 """
 
+import math
+
 
 def _check_percent(name, percent):
     # `not 0 <= x <= 100` also rejects NaN.
@@ -10,12 +12,20 @@ def _check_percent(name, percent):
         raise ValueError(f"{name} must be between 0 and 100, got {percent!r}")
 
 
+def _check_number(name, value):
+    # bool is an int subclass: reject it so True does not count as 1.
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a number, got {value!r}")
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value!r}")
+    if value < 0:
+        raise ValueError(f"{name} must not be negative, got {value!r}")
+
+
 def _check_items(items):
     for item in items:
-        if item["price"] < 0:
-            raise ValueError(f"price must not be negative, got {item['price']!r}")
-        if item["qty"] < 0:
-            raise ValueError(f"qty must not be negative, got {item['qty']!r}")
+        _check_number("price", item["price"])
+        _check_number("qty", item["qty"])
 
 
 def cart_subtotal(items):
