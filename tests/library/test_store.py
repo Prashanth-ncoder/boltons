@@ -62,6 +62,64 @@ def test_invalid_json_raises_and_keeps_file(tmp_path):
     assert path.read_text(encoding="utf-8") == "{not json"
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        '["not", "an", "object"]',
+        '{"books": [{"id": "b1"}]}',
+        '{"books": [{"id": "b1", "title": "T", "author": "A", "copies": 1, "extra": 2}]}',
+        '{"books": [{"id": "b1", "title": "T", "author": "A", "copies": -1}]}',
+        '{"books": [{"id": "b1", "title": "T", "author": "A", "copies": "2"}]}',
+        '{"members": [{"id": "m1", "name": "A", "unpaid_fine": -5}]}',
+        '{"members": ["m1"]}',
+    ],
+    ids=["top-level-list", "missing-fields", "unknown-field", "negative-copies",
+         "string-copies", "negative-fine", "entry-not-object"],
+)
+def test_malformed_file_raises_value_error_and_keeps_file(tmp_path, content):
+    path = tmp_path / "library.json"
+    path.write_text(content, encoding="utf-8")
+    with pytest.raises(ValueError):
+        LibraryStore(str(path))
+    assert path.read_text(encoding="utf-8") == content
+
+
+def test_add_book_rejects_negative_copies(tmp_path):
+    store = LibraryStore(str(tmp_path / "library.json"))
+    with pytest.raises(ValueError):
+        store.add_book(Book("b1", "Dune", "Herbert", -1))
+    assert store.books == {}
+
+
+def test_failed_save_keeps_old_file_and_leaves_no_temp(tmp_path, monkeypatch):
+    import json
+
+    path = tmp_path / "library.json"
+    store = LibraryStore(str(path))
+    store.add_book(Book("b1", "Dune", "Herbert", 2))
+    store.save()
+    original = path.read_text(encoding="utf-8")
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(json, "dump", boom)
+    store.add_book(Book("b2", "Emma", "Austen", 1))
+    with pytest.raises(RuntimeError):
+        store.save()
+    assert path.read_text(encoding="utf-8") == original
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["library.json"]
+
+
+def test_saved_file_is_not_owner_only(tmp_path):
+    import stat
+
+    path = tmp_path / "library.json"
+    LibraryStore(str(path)).save()
+    mode = stat.S_IMODE(path.stat().st_mode)
+    assert mode & 0o044, "saved file should be readable by group and others"
+
+
 def test_duplicate_book_id_raises(tmp_path):
     store = LibraryStore(str(tmp_path / "library.json"))
     store.add_book(Book("b1", "Dune", "Herbert", 2))

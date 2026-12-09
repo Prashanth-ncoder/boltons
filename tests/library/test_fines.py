@@ -61,6 +61,9 @@ def test_pay_fine_never_below_zero(store):
     assert store.members["m1"].unpaid_fine == 0
 
 
-def test_pay_fine_rejects_negative_amount(store):
+@pytest.mark.parametrize("amount", [-1, 20.5, True], ids=["negative", "float", "bool"])
+def test_pay_fine_rejects_bad_amount(store, amount):
+    store.members["m1"].unpaid_fine = 50
     with pytest.raises(ValueError):
-        pay_fine(store, "m1", -1)
+        pay_fine(store, "m1", amount)
+    assert store.members["m1"].unpaid_fine == 50

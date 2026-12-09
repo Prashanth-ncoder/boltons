@@ -31,6 +31,22 @@ def overdue_report(store: LibraryStore, today: date) -> str:
     writer.writerow(HEADER)
     for late, loan in rows:
         writer.writerow(
-            [loan.member_id, loan.book_id, loan.due_on, late, fine_for(late)]
+            [
+                _safe_cell(loan.member_id),
+                _safe_cell(loan.book_id),
+                loan.due_on,
+                late,
+                fine_for(late),
+            ]
         )
     return buf.getvalue()
+
+
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _safe_cell(value: str) -> str:
+    """Neutralise spreadsheet formulas: a text cell starting with = + - @ is prefixed with '."""
+    if value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value

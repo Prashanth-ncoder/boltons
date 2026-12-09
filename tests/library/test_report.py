@@ -52,6 +52,15 @@ def test_fine_in_report_is_capped(store):
     assert report.splitlines()[1] == "m1,b1,2026-12-15,60,200"
 
 
+def test_formula_like_ids_are_neutralised_in_csv(tmp_path):
+    lib = LibraryStore(str(tmp_path / "library.json"))
+    lib.add_book(Book("=HYPERLINK", "Dune", "Herbert", 1))
+    lib.add_member(Member("+cmd", "Ana"))
+    borrow(lib, "+cmd", "=HYPERLINK", TODAY)
+    report = overdue_report(lib, TODAY + timedelta(days=20))
+    assert report.splitlines()[1] == "'+cmd,'=HYPERLINK,2026-12-15,6,30"
+
+
 def test_returned_loans_are_left_out(store):
     borrow(store, "m1", "b1", TODAY)
     return_book(store, "m1", "b1", TODAY + timedelta(days=30))

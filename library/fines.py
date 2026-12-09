@@ -25,8 +25,8 @@ def pay_fine(store: LibraryStore, member_id: str, amount: int) -> int:
 
     Returns the fine still unpaid after the payment.
     """
-    if amount < 0:
-        raise ValueError("payment must not be negative")
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
+        raise ValueError("payment must be a whole number of rupees >= 0")
     try:
         member = store.members[member_id]
     except KeyError:
