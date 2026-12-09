@@ -33,6 +33,8 @@ def test_is_valid_email_accepts(text):
         "user@.com",  # domain starts with a dot
         "user@example.",  # domain ends with a dot
         "user@exa..mple.com",  # empty label
+        "user@exa\u200bmple.com",  # zero-width space, not ASCII
+        "us\u00e9r@example.com",  # non-ASCII letter
     ],
     ids=[
         "empty",
@@ -50,6 +52,8 @@ def test_is_valid_email_accepts(text):
         "domain-leading-dot",
         "domain-trailing-dot",
         "empty-label",
+        "zero-width-space",
+        "non-ascii",
     ],
 )
 def test_is_valid_email_rejects(text):

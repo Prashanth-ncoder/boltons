@@ -29,7 +29,7 @@ def is_valid_email(text):
     """
     if not isinstance(text, str) or not text:
         return False
-    if any(char.isspace() for char in text):
+    if not text.isascii() or any(char.isspace() for char in text):
         return False
     if text.count("@") != 1:
         return False
@@ -51,5 +51,5 @@ def get_domain(email):
     'gmail.com'
     """
     if not is_valid_email(email):
-        raise ValueError("invalid email address: %r" % (email,))
+        raise ValueError("invalid email address")
     return email.split("@")[1].lower()
