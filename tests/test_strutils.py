@@ -377,7 +377,7 @@ def test_human2bytes_exact_rounding():
     # or a 28-digit Decimal context.
     assert h2b('1.49999999999999999999999999999999') == 1
     assert h2b('0.5') == 1
-    assert h2b('1000000000000000000000000.4999999999999999999999') == 10 ** 24
+    assert h2b('1000000000000.4999999999999999999999') == 10 ** 12
 
 
 def test_human2bytes_rejects_non_ascii_digits():
@@ -397,14 +397,20 @@ def test_all_exports_human2bytes_size_summary():
 
 def test_human2bytes_maximum():
     h2b = strutils.human2bytes
-    # Exactly at the binary and SI maximum is accepted.
-    assert h2b('1Y') == 1024 ** 8
-    assert h2b('1YB') == 1000 ** 8
-    # Just above the maximum is rejected.
+    # Exactly at the maximum is accepted: 1 T binary (1024**4) and 1 TB SI (10**12).
+    assert h2b('1T') == 1024 ** 4
+    assert h2b('1TB') == 10 ** 12
+    assert h2b('1 TB') == 10 ** 12
+    assert h2b('1000000000000B') == 10 ** 12
+    # Just above the maximum is rejected, in each unit system.
     with pytest.raises(ValueError):
-        h2b('1025Y')
+        h2b('1025T')
     with pytest.raises(ValueError):
-        h2b('1001YB')
+        h2b('1099511627777B')
+    with pytest.raises(ValueError):
+        h2b('1.0000001TB')
+    with pytest.raises(ValueError):
+        h2b('1001GB')
 
 
 def test_singularize_double_s():

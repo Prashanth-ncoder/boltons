@@ -605,10 +605,10 @@ _HUMAN_SIZE_RE = re.compile(r'([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*([A-Za-z]*)')
 _HUMAN_SIZE_MAX_TEXT = 64  # longer input is rejected before it is parsed
 _BINARY_UNITS = {sym.upper(): 1024 ** i for i, sym in enumerate(_SIZE_SYMBOLS)}
 _SI_UNITS = {sym: 1000 ** i for i, sym in enumerate(_SI_SYMBOLS)}
-# Largest accepted size per unit system; named constants, to be confirmed by
-# the product owner (QT-136 AC5). Assumed: 1 Y in binary, 1 YB in SI.
-_MAX_BINARY_HUMAN_BYTES = 1024 ** 8
-_MAX_SI_HUMAN_BYTES = 1000 ** 8
+# Largest accepted size per unit system (QT-136 AC5, confirmed by the product
+# owner): 1 T in binary, 1 TB in SI.
+_MAX_BINARY_HUMAN_BYTES = 1024 ** 4
+_MAX_SI_HUMAN_BYTES = 1000 ** 4
 
 
 def human2bytes(text):
