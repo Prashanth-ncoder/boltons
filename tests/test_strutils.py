@@ -371,6 +371,30 @@ def test_size_summary_bad_item():
         strutils.size_summary([True])
 
 
+def test_human2bytes_exact_rounding():
+    h2b = strutils.human2bytes
+    # Long fractions round once, from the exact value, not through float
+    # or a 28-digit Decimal context.
+    assert h2b('1.49999999999999999999999999999999') == 1
+    assert h2b('0.5') == 1
+    assert h2b('1000000000000000000000000.4999999999999999999999') == 10 ** 24
+
+
+def test_human2bytes_rejects_non_ascii_digits():
+    with pytest.raises(ValueError):
+        strutils.human2bytes('\u0661\u0662K')
+
+
+def test_human2bytes_long_input_rejected_early():
+    with pytest.raises(ValueError):
+        strutils.human2bytes('1' * 200)
+
+
+def test_all_exports_human2bytes_size_summary():
+    assert 'human2bytes' in strutils.__all__
+    assert 'size_summary' in strutils.__all__
+
+
 def test_human2bytes_maximum():
     h2b = strutils.human2bytes
     # Exactly at the binary and SI maximum is accepted.

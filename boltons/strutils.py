@@ -39,13 +39,13 @@ import builtins
 import collections
 import math
 import re
-from decimal import ROUND_HALF_UP, Decimal
 import string
 import sys
 import typing
 import unicodedata
 import uuid
 from collections.abc import Mapping
+from fractions import Fraction
 from gzip import GzipFile, decompress
 from html import entities as htmlentitydefs
 from html.parser import HTMLParser
@@ -599,7 +599,10 @@ def bytes2human(nbytes, ndigits=0, si=False):
                                                   symbol=symbol)
 
 
-_HUMAN_SIZE_RE = re.compile(r'^\s*(\d+(?:\.\d+)?|\.\d+)\s*([A-Za-z]*)\s*$')
+# ASCII digits only; no leading or trailing whitespace groups, so a long run
+# of spaces cannot cause backtracking.
+_HUMAN_SIZE_RE = re.compile(r'([0-9]+(?:\.[0-9]+)?|\.[0-9]+)\s*([A-Za-z]*)')
+_HUMAN_SIZE_MAX_TEXT = 64  # longer input is rejected before it is parsed
 _BINARY_UNITS = {sym.upper(): 1024 ** i for i, sym in enumerate(_SIZE_SYMBOLS)}
 _SI_UNITS = {sym: 1000 ** i for i, sym in enumerate(_SI_SYMBOLS)}
 # Largest accepted size per unit system; named constants, to be confirmed by
@@ -626,9 +629,12 @@ def human2bytes(text):
     >>> human2bytes('1k')
     1024
     """
-    match = _HUMAN_SIZE_RE.match(text) if isinstance(text, str) else None
+    if not isinstance(text, str) or len(text) > _HUMAN_SIZE_MAX_TEXT:
+        raise ValueError(_bad_size_message(text))
+    stripped = text.strip()
+    match = _HUMAN_SIZE_RE.fullmatch(stripped)
     if match is None:
-        raise ValueError(f'expected a size such as "126K" or "1.5kB", not {text!r}')
+        raise ValueError(_bad_size_message(text))
     number, unit = match.groups()
     if unit == '':
         multiplier, limit = 1, _MAX_BINARY_HUMAN_BYTES
@@ -640,12 +646,18 @@ def human2bytes(text):
         # binary symbol with an optional trailing B, e.g. '126KB'
         multiplier, limit = _BINARY_UNITS[unit.upper()[:-1]], _MAX_BINARY_HUMAN_BYTES
     else:
-        raise ValueError(f'unknown size unit {unit!r} in {text!r}')
-    # Decimal keeps large values exact; float would lose digits above 2**53.
-    nbytes = int((Decimal(number) * multiplier).to_integral_value(ROUND_HALF_UP))
+        raise ValueError(f'unknown size unit {unit[:16]!r}')
+    # Fraction is exact at any length; round once, half up.
+    exact = Fraction(number) * multiplier
+    nbytes = math.floor(exact + Fraction(1, 2))
     if nbytes > limit:
-        raise ValueError(f'size {text!r} is above the maximum of {limit} bytes')
+        raise ValueError(f'size above the maximum of {limit} bytes')
     return nbytes
+
+
+def _bad_size_message(text):
+    shown = repr(text)[:40]
+    return f'expected a size such as "126K" or "1.5kB", not {shown}'
 
 
 def size_summary(sizes, si=False):
