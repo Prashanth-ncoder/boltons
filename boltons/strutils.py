@@ -39,6 +39,7 @@ import builtins
 import collections
 import math
 import re
+from decimal import ROUND_HALF_UP, Decimal
 import string
 import sys
 import typing
@@ -53,7 +54,8 @@ from io import BytesIO as StringIO
 __all__ = ['camel2under', 'under2camel', 'slugify', 'split_punct_ws',
            'unit_len', 'ordinalize', 'cardinalize', 'pluralize', 'singularize',
            'asciify', 'is_ascii', 'is_uuid', 'html2text', 'strip_ansi',
-           'bytes2human', 'find_hashtags', 'a10n', 'gzip_bytes', 'gunzip_bytes',
+           'bytes2human', 'human2bytes', 'size_summary', 'find_hashtags', 'a10n',
+           'gzip_bytes', 'gunzip_bytes',
            'iter_splitlines', 'indent', 'escape_shell_args',
            'args2cmd', 'args2sh', 'parse_int_list', 'format_int_list',
            'complement_int_list', 'int_ranges_from_int_list', 'MultiReplace',
@@ -551,11 +553,19 @@ _SIZE_BOUNDS = [(1024 ** i, sym) for i, sym in enumerate(_SIZE_SYMBOLS)]
 _SIZE_BOUNDS.append((float('inf'), ''))
 _SIZE_RANGES = list(zip(_SIZE_BOUNDS, _SIZE_BOUNDS[1:]))
 
+_SI_SYMBOLS = ('B', 'kB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB')
+_SI_BOUNDS = [(1000 ** i, sym) for i, sym in enumerate(_SI_SYMBOLS)]
+_SI_BOUNDS.append((float('inf'), ''))
+_SI_RANGES = list(zip(_SI_BOUNDS, _SI_BOUNDS[1:]))
 
-def bytes2human(nbytes, ndigits=0):
+
+def bytes2human(nbytes, ndigits=0, si=False):
     """Turns an integer value of *nbytes* into a human readable format. Set
     *ndigits* to control how many digits after the decimal point
     should be shown (default ``0``).
+
+    Binary units (powers of 1024, ``K``, ``M``, ...) are used by default.
+    Set *si* to ``True`` for SI units (powers of 1000, ``kB``, ``MB``, ...).
 
     >>> bytes2human(128991)
     '126K'
@@ -567,18 +577,105 @@ def bytes2human(nbytes, ndigits=0):
     '1K'
     >>> bytes2human(1024 ** 8)
     '1Y'
+    >>> bytes2human(1500, 1, si=True)
+    '1.5kB'
+    >>> bytes2human(1000, si=True)
+    '1kB'
     """
     if isinstance(nbytes, float) and not math.isfinite(nbytes):
         raise ValueError(f'expected a finite number of bytes, not {nbytes!r}')
+    if si:
+        ranges, base = _SI_RANGES, 1000
+    else:
+        ranges, base = _SIZE_RANGES, 1024
     abs_bytes = abs(nbytes)
     # pick the unit after rounding, so e.g. 1023.99K displays as 1M
-    for (size, symbol), (next_size, next_symbol) in _SIZE_RANGES:
-        if round(abs_bytes / size, ndigits) < 1024:
+    for (size, symbol), (next_size, next_symbol) in ranges:
+        if round(abs_bytes / size, ndigits) < base:
             break
     hnbytes = float(nbytes) / size
     return '{hnbytes:.{ndigits}f}{symbol}'.format(hnbytes=hnbytes,
                                                   ndigits=ndigits,
                                                   symbol=symbol)
+
+
+_HUMAN_SIZE_RE = re.compile(r'^\s*(\d+(?:\.\d+)?|\.\d+)\s*([A-Za-z]*)\s*$')
+_BINARY_UNITS = {sym.upper(): 1024 ** i for i, sym in enumerate(_SIZE_SYMBOLS)}
+_SI_UNITS = {sym: 1000 ** i for i, sym in enumerate(_SI_SYMBOLS)}
+# Largest accepted size per unit system; named constants, to be confirmed by
+# the product owner (QT-136 AC5). Assumed: 1 Y in binary, 1 YB in SI.
+_MAX_BINARY_HUMAN_BYTES = 1024 ** 8
+_MAX_SI_HUMAN_BYTES = 1000 ** 8
+
+
+def human2bytes(text):
+    """Parses a human readable size such as ``'126K'`` or ``'1.5kB'`` into
+    an integer number of bytes. Binary symbols (``K``, ``M``, ...) ignore
+    letter case; SI symbols (``kB``, ``MB``, ...) keep their case. A
+    trailing ``B`` is optional for binary symbols. Fractions are rounded to
+    the nearest byte.
+
+    >>> human2bytes('126K')
+    129024
+    >>> human2bytes('1.5kB')
+    1500
+    >>> human2bytes('10 MB')
+    10000000
+    >>> human2bytes('512')
+    512
+    >>> human2bytes('1k')
+    1024
+    """
+    match = _HUMAN_SIZE_RE.match(text) if isinstance(text, str) else None
+    if match is None:
+        raise ValueError(f'expected a size such as "126K" or "1.5kB", not {text!r}')
+    number, unit = match.groups()
+    if unit == '':
+        multiplier, limit = 1, _MAX_BINARY_HUMAN_BYTES
+    elif unit in _SI_UNITS:
+        multiplier, limit = _SI_UNITS[unit], _MAX_SI_HUMAN_BYTES
+    elif unit.upper() in _BINARY_UNITS:
+        multiplier, limit = _BINARY_UNITS[unit.upper()], _MAX_BINARY_HUMAN_BYTES
+    elif unit.upper() in {sym + 'B' for sym in _BINARY_UNITS if sym != 'B'}:
+        # binary symbol with an optional trailing B, e.g. '126KB'
+        multiplier, limit = _BINARY_UNITS[unit.upper()[:-1]], _MAX_BINARY_HUMAN_BYTES
+    else:
+        raise ValueError(f'unknown size unit {unit!r} in {text!r}')
+    # Decimal keeps large values exact; float would lose digits above 2**53.
+    nbytes = int((Decimal(number) * multiplier).to_integral_value(ROUND_HALF_UP))
+    if nbytes > limit:
+        raise ValueError(f'size {text!r} is above the maximum of {limit} bytes')
+    return nbytes
+
+
+def size_summary(sizes, si=False):
+    """Summarises a list of sizes. Each item is an int number of bytes or a
+    size string accepted by :func:`human2bytes`. Returns a dict with
+    ``count``, ``total`` (int bytes), ``largest`` (int bytes, or ``None``
+    for an empty list) and ``total_human`` (the total formatted with
+    :func:`bytes2human` to one digit, in SI units when *si* is ``True``).
+
+    >>> summary = size_summary(['1K', 2048, '1.5kB'])
+    >>> summary['count'], summary['total'], summary['largest']
+    (3, 4572, 2048)
+    >>> size_summary([])['total_human']
+    '0.0B'
+    """
+    values = []
+    for size in sizes:
+        if isinstance(size, str):
+            values.append(human2bytes(size))
+        elif isinstance(size, int) and not isinstance(size, bool):
+            values.append(size)
+        else:
+            raise TypeError(f'expected an int or a size string, not {size!r}')
+    total = sum(values)
+    return {
+        'count': len(values),
+        'total': total,
+        'largest': max(values) if values else None,
+        'total_human': bytes2human(total, 1, si=si),
+    }
 
 
 class HTMLTextExtractor(HTMLParser):

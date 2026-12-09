@@ -307,6 +307,82 @@ def test_bytes2human():
             b2h(bad)
 
 
+def test_bytes2human_si():
+    b2h = strutils.bytes2human
+    # SI units are powers of 1000.
+    assert b2h(1500, 1, si=True) == '1.5kB'
+    assert b2h(1000, si=True) == '1kB'
+    assert b2h(999, si=True) == '999B'
+    assert b2h(10 ** 6, si=True) == '1MB'
+    assert b2h(10 ** 24, si=True) == '1YB'
+    # The unit is chosen after rounding, as in the binary case.
+    assert b2h(999999, 1, si=True) == '1.0MB'
+    # Default and si=False keep binary output.
+    assert b2h(128991) == '126K'
+    assert b2h(128991, si=False) == '126K'
+    assert b2h(1500, 1) == '1.5K'
+
+
+def test_human2bytes():
+    h2b = strutils.human2bytes
+    # Binary symbols; letter case is ignored.
+    assert h2b('126K') == 129024
+    assert h2b('1k') == 1024
+    assert h2b('1K') == 1024
+    assert h2b('512') == 512
+    assert h2b('2M') == 2 * 1024 ** 2
+    assert h2b('126KB') == 129024
+    # SI symbols keep their case.
+    assert h2b('1.5kB') == 1500
+    assert h2b('10 MB') == 10000000
+    assert h2b('1 kB') == 1000
+    # Round-trip with bytes2human for the same unit system.
+    assert h2b(strutils.bytes2human(1500, 1, si=True)) == 1500
+    assert h2b(strutils.bytes2human(128991)) == 129024
+
+
+@pytest.mark.parametrize('text', ['', 'abc', '-5K', '1.2.3M', '5 XB', 'K'])
+def test_human2bytes_invalid(text):
+    with pytest.raises(ValueError):
+        strutils.human2bytes(text)
+
+
+def test_size_summary():
+    summary = strutils.size_summary(['1K', 2048, '1.5kB'])
+    assert summary['count'] == 3
+    assert summary['total'] == 1024 + 2048 + 1500
+    assert summary['largest'] == 2048
+    assert summary['total_human'] == strutils.bytes2human(summary['total'], 1)
+    si_summary = strutils.size_summary(['1kB', '2MB'], si=True)
+    assert si_summary['total'] == 2001000
+    assert si_summary['total_human'] == '2.0MB'
+
+
+def test_size_summary_empty():
+    summary = strutils.size_summary([])
+    assert summary == {'count': 0, 'total': 0, 'largest': None,
+                       'total_human': '0.0B'}
+
+
+def test_size_summary_bad_item():
+    with pytest.raises(TypeError):
+        strutils.size_summary([1, 2.5])
+    with pytest.raises(TypeError):
+        strutils.size_summary([True])
+
+
+def test_human2bytes_maximum():
+    h2b = strutils.human2bytes
+    # Exactly at the binary and SI maximum is accepted.
+    assert h2b('1Y') == 1024 ** 8
+    assert h2b('1YB') == 1000 ** 8
+    # Just above the maximum is rejected.
+    with pytest.raises(ValueError):
+        h2b('1025Y')
+    with pytest.raises(ValueError):
+        h2b('1001YB')
+
+
 def test_singularize_double_s():
     singularize = strutils.singularize
     # Words ending in a double 's' are already singular (their plurals end
