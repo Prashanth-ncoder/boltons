@@ -15,7 +15,7 @@ def _check_percent(name, percent):
 def _check_number(name, value):
     # bool is an int subclass: reject it so True does not count as 1.
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{name} must be a number, got {value!r}")
+        raise TypeError(f"{name} must be a number, got {value!r}")
     if not math.isfinite(value):
         raise ValueError(f"{name} must be finite, got {value!r}")
     if value < 0:

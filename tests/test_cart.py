@@ -1,4 +1,4 @@
-from pytest import approx, raises
+from pytest import raises
 
 from cart import apply_discount, cart_subtotal, cart_total
 
@@ -67,9 +67,24 @@ def test_total_applies_discount_then_tax():
 def test_total_rounds_to_two_decimals():
     """AC-3: the result is rounded to 2 decimals"""
     items = [{"price": 0.333, "qty": 3}]
-    total = cart_total(items, discount_percent=0, tax_percent=0)
-    assert total == approx(1.0, abs=0.005)
-    assert total == round(total, 2)
+    assert cart_total(items, discount_percent=0, tax_percent=0) == 1.0
+
+
+def test_non_finite_price_or_qty_rejected():
+    """AC-5: NaN and infinity are not valid prices or quantities"""
+    for bad in (float("nan"), float("inf")):
+        with raises(ValueError):
+            cart_subtotal([{"price": bad, "qty": 1}])
+        with raises(ValueError):
+            cart_total([{"price": 1.0, "qty": bad}])
+
+
+def test_bool_price_or_qty_rejected():
+    """AC-5: True is not a number for a price or qty"""
+    with raises(TypeError):
+        cart_subtotal([{"price": True, "qty": 3}])
+    with raises(TypeError):
+        cart_subtotal([{"price": 3.0, "qty": True}])
 
 
 def test_total_empty_cart_is_zero():
@@ -106,6 +121,13 @@ def test_total_discount_percent_boundaries():
     items = [{"price": 10.0, "qty": 1}]
     assert cart_total(items, discount_percent=0, tax_percent=0) == 10.0
     assert cart_total(items, discount_percent=100, tax_percent=0) == 0.0
+
+
+def test_total_tax_percent_boundaries():
+    """AC-6: tax_percent 0 and 100 are allowed"""
+    items = [{"price": 10.0, "qty": 1}]
+    assert cart_total(items, tax_percent=0) == 10.0
+    assert cart_total(items, tax_percent=100) == 20.0
 
 
 def test_total_rejects_out_of_range_discount_percent():
