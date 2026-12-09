@@ -2,6 +2,7 @@
 
 from datetime import date, timedelta
 
+from .fines import days_late, fine_for
 from .models import Loan
 from .store import LibraryStore
 
@@ -62,15 +63,17 @@ def borrow(store: LibraryStore, member_id: str, book_id: str, today: date) -> Lo
 
 
 def return_book(store: LibraryStore, member_id: str, book_id: str, today: date) -> Loan:
-    """Close the member's open loan for the book and give the copy back.
+    """Close the member's open loan for the book, give the copy back and
+    record the late fine (Rs 5 per day, capped at Rs 200) on the member.
 
-    Raises ``ValueError`` when the member does not hold the book. Fines are
-    added in Part 3 (see ``library.fines``).
+    Raises ``ValueError`` when the member does not hold the book.
     """
-    _member(store, member_id)
+    member = _member(store, member_id)
     _book(store, book_id)
     for loan in store.loans:
         if loan.is_open and loan.member_id == member_id and loan.book_id == book_id:
             loan.returned_on = today.isoformat()
+            loan.fine = fine_for(days_late(loan, today))
+            member.unpaid_fine += loan.fine
             return loan
     raise ValueError("member %r does not hold book %r" % (member_id, book_id))
