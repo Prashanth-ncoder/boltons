@@ -5,7 +5,7 @@ from datetime import date
 from .models import Loan
 from .store import LibraryStore
 
-FINE_PER_DAY = 10
+FINE_PER_DAY = 5
 FINE_CAP = 200
 
 
@@ -16,7 +16,7 @@ def days_late(loan: Loan, on: date) -> int:
 
 
 def fine_for(late_days: int) -> int:
-    """Fine in rupees: Rs 10 per day late, capped at Rs 200 per loan."""
+    """Fine in rupees: Rs 5 per day late, capped at Rs 200 per loan."""
     return min(FINE_PER_DAY * late_days, FINE_CAP)
 
 

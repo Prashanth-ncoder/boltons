@@ -36,14 +36,14 @@ def test_rows_sorted_by_days_late_descending(store):
     borrow(store, "m2", "b2", TODAY)
     report = overdue_report(store, TODAY + timedelta(days=14 + 7))
     # Equal days_late and due date: tie broken by member id (assumption A-9).
-    assert report == (HEADER + "m1,b1,2026-12-15,7,70\n" + "m2,b2,2026-12-15,7,70\n")
+    assert report == (HEADER + "m1,b1,2026-12-15,7,35\n" + "m2,b2,2026-12-15,7,35\n")
 
 
 def test_days_late_order_and_values(store):
     borrow(store, "m1", "b1", TODAY)
     borrow(store, "m2", "b2", TODAY + timedelta(days=5))
     report = overdue_report(store, TODAY + timedelta(days=14 + 9))
-    assert report == (HEADER + "m1,b1,2026-12-15,9,90\n" + "m2,b2,2026-12-20,4,40\n")
+    assert report == (HEADER + "m1,b1,2026-12-15,9,45\n" + "m2,b2,2026-12-20,4,20\n")
 
 
 def test_fine_in_report_is_capped(store):
@@ -58,7 +58,7 @@ def test_formula_like_ids_are_neutralised_in_csv(tmp_path):
     lib.add_member(Member("+cmd", "Ana"))
     borrow(lib, "+cmd", "=HYPERLINK", TODAY)
     report = overdue_report(lib, TODAY + timedelta(days=20))
-    assert report.splitlines()[1] == "'+cmd,'=HYPERLINK,2026-12-15,6,60"
+    assert report.splitlines()[1] == "'+cmd,'=HYPERLINK,2026-12-15,6,30"
 
 
 def test_returned_loans_are_left_out(store):
