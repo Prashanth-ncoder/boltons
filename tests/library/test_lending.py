@@ -91,3 +91,8 @@ def test_return_twice_raises(store):
     return_book(store, "m1", "b1", TODAY)
     with pytest.raises(ValueError, match="does not hold"):
         return_book(store, "m1", "b1", TODAY)
+
+
+def test_free_copies_unknown_book_raises_value_error(store):
+    with pytest.raises(ValueError, match="unknown book"):
+        free_copies(store, "nothing")
