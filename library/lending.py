@@ -32,7 +32,7 @@ def open_loans(store: LibraryStore, member_id: str):
 def free_copies(store: LibraryStore, book_id: str) -> int:
     """Total copies minus open loans for the book (assumption A-1)."""
     on_loan = sum(1 for loan in store.loans if loan.is_open and loan.book_id == book_id)
-    return store.books[book_id].copies - on_loan
+    return _book(store, book_id).copies - on_loan
 
 
 def borrow(store: LibraryStore, member_id: str, book_id: str, today: date) -> Loan:
