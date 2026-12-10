@@ -1,12 +1,14 @@
 """Late-return fines and fine payment (QT-131 Part 3)."""
 
 from datetime import date
+from typing import Optional
 
 from .models import Loan
+from .policy import DEFAULT_POLICY, Policy
 from .store import LibraryStore
 
-FINE_PER_DAY = 5
-FINE_CAP = 200
+FINE_PER_DAY = DEFAULT_POLICY.fine_per_day
+FINE_CAP = DEFAULT_POLICY.fine_cap
 
 
 def days_late(loan: Loan, on: date) -> int:
@@ -15,9 +17,11 @@ def days_late(loan: Loan, on: date) -> int:
     return max(delta.days, 0)
 
 
-def fine_for(late_days: int) -> int:
-    """Fine in rupees: Rs 5 per day late, capped at Rs 200 per loan."""
-    return min(FINE_PER_DAY * late_days, FINE_CAP)
+def fine_for(late_days: int, policy: Optional[Policy] = None) -> int:
+    """Fine in rupees: ``fine_per_day`` per day late, capped at ``fine_cap``
+    per loan (Rs 5 and Rs 200 by default)."""
+    policy = policy or DEFAULT_POLICY
+    return min(policy.fine_per_day * late_days, policy.fine_cap)
 
 
 def pay_fine(store: LibraryStore, member_id: str, amount: int) -> int:
