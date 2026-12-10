@@ -128,3 +128,4 @@ Run all environments in parallel:
 uvx --with tox-uv tox -p auto
 ```
 Note A
+Note B
