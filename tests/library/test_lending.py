@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from library import Book, LibraryStore, Member
+from library import Book, Loan, LibraryStore, Member
 from library.lending import borrow, free_copies, return_book
 
 TODAY = date(2026, 12, 1)
@@ -91,3 +91,33 @@ def test_return_twice_raises(store):
     return_book(store, "m1", "b1", TODAY)
     with pytest.raises(ValueError, match="does not hold"):
         return_book(store, "m1", "b1", TODAY)
+
+
+def test_return_before_borrow_date_is_refused(store):
+    borrow(store, "m1", "b1", date(2026, 12, 10))
+    with pytest.raises(
+        ValueError, match="return date 2026-12-01 is before borrow date 2026-12-10"
+    ):
+        return_book(store, "m1", "b1", date(2026, 12, 1))
+    loan = store.loans[0]
+    assert loan.is_open
+    assert loan.returned_on is None
+    assert loan.fine == 0
+    assert store.members["m1"].unpaid_fine == 0
+    assert free_copies(store, "b1") == 1
+
+
+def test_return_with_corrupt_borrow_date_raises_value_error(store):
+    store.loans.append(Loan("m1", "b1", "not-a-date", "2026-12-24"))
+    with pytest.raises(ValueError, match="invalid borrow date"):
+        return_book(store, "m1", "b1", TODAY)
+    assert store.loans[0].is_open
+
+
+def test_return_on_borrow_date_is_allowed_with_no_fine(store):
+    borrow(store, "m1", "b1", date(2026, 12, 10))
+    loan = return_book(store, "m1", "b1", date(2026, 12, 10))
+    assert not loan.is_open
+    assert loan.returned_on == "2026-12-10"
+    assert loan.fine == 0
+    assert store.members["m1"].unpaid_fine == 0

@@ -66,12 +66,23 @@ def return_book(store: LibraryStore, member_id: str, book_id: str, today: date) 
     """Close the member's open loan for the book, give the copy back and
     record the late fine (Rs 5 per day, capped at Rs 200) on the member.
 
-    Raises ``ValueError`` when the member does not hold the book.
+    Raises ``ValueError`` when the member does not hold the book, or when
+    ``today`` is earlier than the loan's borrow date. A refused return changes
+    nothing.
     """
     member = _member(store, member_id)
     _book(store, book_id)
     for loan in store.loans:
         if loan.is_open and loan.member_id == member_id and loan.book_id == book_id:
+            try:
+                borrowed_on = date.fromisoformat(loan.borrowed_on)
+            except (TypeError, ValueError):
+                raise ValueError("loan for book %r has an invalid borrow date" % book_id)
+            if today < borrowed_on:
+                raise ValueError(
+                    "return date %s is before borrow date %s"
+                    % (today.isoformat(), borrowed_on.isoformat())
+                )
             loan.returned_on = today.isoformat()
             loan.fine = fine_for(days_late(loan, today))
             member.unpaid_fine += loan.fine
