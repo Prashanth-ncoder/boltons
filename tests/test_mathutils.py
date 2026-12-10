@@ -157,3 +157,8 @@ def test_bits_rshift_past_width():
     assert len(shifted) == 0
     assert shifted.as_bin() == ''
     assert Bits('101') >> 1 == Bits('10')
+
+def test_clamp_upper_below_lower_raises():
+    """clamp() raises ValueError when upper is below lower"""
+    with raises(ValueError):
+        clamp(5, lower=10, upper=1)
