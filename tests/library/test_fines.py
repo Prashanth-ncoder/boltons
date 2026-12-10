@@ -21,8 +21,8 @@ def store(tmp_path):
 
 @pytest.mark.parametrize(
     "late, expected",
-    [(0, 0), (1, 10), (19, 190), (20, 200), (21, 200), (100, 200)],
-    ids=["on-time", "one-day", "19-days", "cap-at-20", "21-days", "far-over-cap"],
+    [(0, 0), (1, 5), (39, 195), (40, 200), (41, 200), (100, 200)],
+    ids=["on-time", "one-day", "39-days", "cap-at-40", "41-days", "far-over-cap"],
 )
 def test_fine_for_rate_and_cap(late, expected):
     assert fine_for(late) == expected
@@ -32,8 +32,8 @@ def test_late_return_records_fine_and_adds_to_member(store):
     borrow(store, "m1", "b1", TODAY)
     due = TODAY + timedelta(days=14)
     loan = return_book(store, "m1", "b1", due + timedelta(days=3))
-    assert loan.fine == 30
-    assert store.members["m1"].unpaid_fine == 30
+    assert loan.fine == 15
+    assert store.members["m1"].unpaid_fine == 15
 
 
 def test_on_time_return_has_no_fine(store):
