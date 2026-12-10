@@ -1,0 +1,7 @@
+boltons QA summary
+
+Full suite: python3 -m pytest -q
+  672 passed, 0 failed (4.25s)
+
+tests/library: python3 -m pytest -v tests/library
+  50 passed, 0 failed (0.18s)

@@ -64,7 +64,7 @@ def borrow(store: LibraryStore, member_id: str, book_id: str, today: date) -> Lo
 
 def return_book(store: LibraryStore, member_id: str, book_id: str, today: date) -> Loan:
     """Close the member's open loan for the book, give the copy back and
-    record the late fine (Rs 5 per day, capped at Rs 200) on the member.
+    record the late fine (Rs 10 per day, capped at Rs 200) on the member.
 
     Raises ``ValueError`` when the member does not hold the book.
     """
