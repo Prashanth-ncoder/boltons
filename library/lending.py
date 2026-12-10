@@ -1,12 +1,14 @@
 """Lending rules: borrow a book and return it (QT-131 Part 2)."""
 
 from datetime import date, timedelta
+from typing import Optional
 
 from .fines import days_late, fine_for
 from .models import Loan
+from .policy import DEFAULT_POLICY, Policy
 from .store import LibraryStore
 
-LOAN_DAYS = 14
+LOAN_DAYS = DEFAULT_POLICY.loan_days
 
 
 def _member(store: LibraryStore, member_id: str):
@@ -35,16 +37,23 @@ def free_copies(store: LibraryStore, book_id: str) -> int:
     return store.books[book_id].copies - on_loan
 
 
-def borrow(store: LibraryStore, member_id: str, book_id: str, today: date) -> Loan:
-    """Lend a book to a member, due 14 days after ``today``.
+def borrow(
+    store: LibraryStore,
+    member_id: str,
+    book_id: str,
+    today: date,
+    policy: Optional[Policy] = None,
+) -> Loan:
+    """Lend a book to a member, due ``policy.loan_days`` (14) days after ``today``.
 
     Refused with ``ValueError`` when the member or book is unknown, the member
     has an unpaid fine, the member already holds ``max_loans`` open loans, or
     no copy is free.
     """
+    policy = policy or DEFAULT_POLICY
     member = _member(store, member_id)
     _book(store, book_id)
-    if member.unpaid_fine > 0:
+    if policy.block_on_unpaid_fine and member.unpaid_fine > 0:
         raise ValueError("member %r has an unpaid fine" % member_id)
     if len(open_loans(store, member_id)) >= member.max_loans:
         raise ValueError(
@@ -56,13 +65,19 @@ def borrow(store: LibraryStore, member_id: str, book_id: str, today: date) -> Lo
         member_id=member_id,
         book_id=book_id,
         borrowed_on=today.isoformat(),
-        due_on=(today + timedelta(days=LOAN_DAYS)).isoformat(),
+        due_on=(today + timedelta(days=policy.loan_days)).isoformat(),
     )
     store.loans.append(loan)
     return loan
 
 
-def return_book(store: LibraryStore, member_id: str, book_id: str, today: date) -> Loan:
+def return_book(
+    store: LibraryStore,
+    member_id: str,
+    book_id: str,
+    today: date,
+    policy: Optional[Policy] = None,
+) -> Loan:
     """Close the member's open loan for the book, give the copy back and
     record the late fine (Rs 5 per day, capped at Rs 200) on the member.
 
@@ -73,7 +88,7 @@ def return_book(store: LibraryStore, member_id: str, book_id: str, today: date) 
     for loan in store.loans:
         if loan.is_open and loan.member_id == member_id and loan.book_id == book_id:
             loan.returned_on = today.isoformat()
-            loan.fine = fine_for(days_late(loan, today))
+            loan.fine = fine_for(days_late(loan, today), policy)
             member.unpaid_fine += loan.fine
             return loan
     raise ValueError("member %r does not hold book %r" % (member_id, book_id))

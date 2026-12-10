@@ -1,7 +1,7 @@
 """Data classes for the library book-lending system."""
 
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, field
+from typing import List, Optional
 
 DEFAULT_MAX_LOANS = 3
 
@@ -14,6 +14,9 @@ class Book:
     title: str
     author: str
     copies: int
+    isbn: str = ""
+    year: Optional[int] = None
+    genres: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -24,6 +27,8 @@ class Member:
     name: str
     max_loans: int = DEFAULT_MAX_LOANS
     unpaid_fine: int = 0
+    email: str = ""
+    joined_on: str = ""
 
 
 @dataclass
