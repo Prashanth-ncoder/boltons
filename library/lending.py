@@ -32,7 +32,7 @@ def open_loans(store: LibraryStore, member_id: str):
 def free_copies(store: LibraryStore, book_id: str) -> int:
     """Total copies minus open loans for the book (assumption A-1)."""
     on_loan = sum(1 for loan in store.loans if loan.is_open and loan.book_id == book_id)
-    return store.books[book_id].copies - on_loan
+    return _book(store, book_id).copies - on_loan
 
 
 def borrow(store: LibraryStore, member_id: str, book_id: str, today: date) -> Loan:
@@ -64,7 +64,7 @@ def borrow(store: LibraryStore, member_id: str, book_id: str, today: date) -> Lo
 
 def return_book(store: LibraryStore, member_id: str, book_id: str, today: date) -> Loan:
     """Close the member's open loan for the book, give the copy back and
-    record the late fine (Rs 5 per day, capped at Rs 200) on the member.
+    record the late fine (Rs 10 per day, capped at Rs 200) on the member.
 
     Raises ``ValueError`` when the member does not hold the book.
     """
