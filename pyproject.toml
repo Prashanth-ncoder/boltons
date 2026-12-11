@@ -51,6 +51,9 @@ doctest_optionflags = [
     "IGNORE_EXCEPTION_DETAIL",
     "NORMALIZE_WHITESPACE",
 ]
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+]
 
 [build-system]
 requires = ["flit_core >=3.2,<4"]
