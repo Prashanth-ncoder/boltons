@@ -29,6 +29,7 @@ class Member:
     unpaid_fine: int = 0
     email: str = ""
     joined_on: str = ""
+    tier: str = ""
 
 
 @dataclass
