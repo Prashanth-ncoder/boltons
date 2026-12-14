@@ -443,3 +443,43 @@ def test_args2cmd_sep():
     assert strutils.args2cmd(['aa', 'bb']) == 'aa bb'
     assert strutils.args2cmd(['aa', 'bb'], sep='|') == 'aa|bb'
     assert strutils.args2cmd(['a a', 'bb'], sep='|') == '"a a"|bb'
+
+
+def test_is_palindrome_ignores_case():  # AC-1
+    assert strutils.is_palindrome('Racecar') is True
+
+
+def test_is_palindrome_ignores_spaces_and_punctuation():  # AC-2
+    assert strutils.is_palindrome('A man, a plan, a canal: Panama') is True
+
+
+def test_is_palindrome_false():  # AC-3
+    assert strutils.is_palindrome('hello') is False
+
+
+def test_is_palindrome_empty():  # AC-4
+    assert strutils.is_palindrome('') is True
+
+
+@pytest.mark.parametrize('value', [None, 123, b'abba', ['a', 'a']])
+def test_is_palindrome_non_string(value):  # AC-5
+    with pytest.raises(TypeError):
+        strutils.is_palindrome(value)
+
+
+def test_is_palindrome_public_api():  # AC-6
+    assert 'is_palindrome' in strutils.__all__
+    assert strutils.is_palindrome.__module__ == 'boltons.strutils'
+    assert '>>> is_palindrome(' in strutils.is_palindrome.__doc__
+
+
+@pytest.mark.parametrize('text,expected', [
+    ('!!!', True),    # no alphanumerics
+    ('a', True),
+    ('ab', False),
+    ('Été', True),    # non-ASCII letters
+    ('12321', True),
+    ('12 3', False),
+])
+def test_is_palindrome_edge_cases(text, expected):
+    assert strutils.is_palindrome(text) is expected
