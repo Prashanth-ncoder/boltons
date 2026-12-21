@@ -58,7 +58,7 @@ __all__ = ['camel2under', 'under2camel', 'slugify', 'split_punct_ws',
            'args2cmd', 'args2sh', 'parse_int_list', 'format_int_list',
            'complement_int_list', 'int_ranges_from_int_list', 'MultiReplace',
            'multi_replace', 'unwrap_text', 'removeprefix',
-           'human_readable_list', 'ellipsize']
+            'human_readable_list', 'ellipsize', 'is_palindrome']
 
 
 _punct_ws_str = string.punctuation + string.whitespace
@@ -467,6 +467,33 @@ def is_ascii(text):
     else:
         raise ValueError('expected text or bytes, not %r' % type(text))
     return True
+
+
+def is_palindrome(text):
+    """Check whether *text* reads the same forwards and backwards,
+    ignoring case and any character that is not a letter or digit
+    (spaces, punctuation, symbols). Raises :exc:`TypeError` if the
+    argument is not a :class:`str`.
+
+    Case is folded with :meth:`str.casefold`. No Unicode normalization
+    is performed, so composed and decomposed accents compare unequal.
+    The empty string, and text with no letters or digits, count as
+    palindromes.
+
+    Args:
+        text (str): The string to be checked.
+
+    >>> is_palindrome('Racecar')
+    True
+    >>> is_palindrome('A man, a plan, a canal: Panama')
+    True
+    >>> is_palindrome('hello')
+    False
+    """
+    if not isinstance(text, str):
+        raise TypeError('expected str, not %r' % type(text))
+    chars = [c for c in text.casefold() if c.isalnum()]
+    return chars == chars[::-1]
 
 
 class DeaccenterDict(dict):
